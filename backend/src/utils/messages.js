@@ -282,4 +282,5 @@ module.exports = {
   '00919': 'Bạn hỏi hơi nhanh, vui lòng thử lại sau ít phút.',
   '00920': 'Trợ lý AI đang bận, vui lòng thử lại sau.',
   '00921': 'Trợ lý AI không thể trả lời câu này.',
+  '00922': 'Bạn đã nhập sai mã quá nhiều lần, hãy gửi lại mã.',
 };

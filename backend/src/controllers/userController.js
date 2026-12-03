@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
@@ -17,12 +18,14 @@ const signConfirm = (user) => jwt.sign({ id: user._id, purpose: 'verify' }, proc
 // Hash của một mật khẩu không ai dùng, để so khi email không tồn tại
 const DUMMY_HASH = bcrypt.hashSync('dummy-password-not-used', 10);
 
-const genCode =() => String(Math.floor(100000 + Math.random() * 900000));
+const genCode = () => String(crypto.randomInt(100000, 1000000));
+const MAX_VERIFY_ATTEMPTS = 5;
 
 async function issueCode(user) {
   const code = genCode();
   user.verificationCode = code;
   user.verificationCodeExpires = new Date(Date.now() + 15 * 60 * 1000);
+  user.verificationAttempts = 0;
   await user.save();
   await sendVerificationCode(user.email, code);
   // Ở chế độ dev (chưa cấu hình SMTP) trả mã về để tiện kiểm thử
@@ -129,13 +132,28 @@ exports.verifyEmail = async (req, res) => {
   }
   const user = await User.findById(payload.id);
   if (!user) return notFound(res, '00052');
-  if (!user.verificationCode || user.verificationCode !== String(code).trim() ||
+  if (!user.verificationCode) {
+    // Mã đã bị xóa do nhập sai quá nhiều lần thì nhắc gửi lại mã
+    return bad(res, (user.verificationAttempts || 0) >= MAX_VERIFY_ATTEMPTS ? '00922' : '00054');
+  }
+  if (user.verificationCode !== String(code).trim() ||
       (user.verificationCodeExpires && user.verificationCodeExpires < new Date())) {
+    // Tăng bộ đếm bằng $inc để nhiều request song song không vượt được giới hạn
+    const updated = await User.findOneAndUpdate(
+      { _id: user._id, verificationCode: user.verificationCode },
+      { $inc: { verificationAttempts: 1 } },
+      { new: true }
+    );
+    if (!updated || updated.verificationAttempts >= MAX_VERIFY_ATTEMPTS) {
+      await User.updateOne({ _id: user._id }, { $unset: { verificationCode: 1, verificationCodeExpires: 1 } });
+      return bad(res, '00922');
+    }
     return bad(res, '00054');
   }
   user.isVerified = true;
   user.verificationCode = undefined;
   user.verificationCodeExpires = undefined;
+  user.verificationAttempts = 0;
   const accessToken = signAccess(user);
   const refreshToken = signRefresh(user);
   user.refreshToken = refreshToken;

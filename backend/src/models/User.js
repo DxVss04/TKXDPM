@@ -17,6 +17,7 @@ const userSchema = new mongoose.Schema(
     isVerified: { type: Boolean, default: false },
     verificationCode: { type: String },
     verificationCodeExpires: { type: Date },
+    verificationAttempts: { type: Number, default: 0 }, // số lần nhập sai mã hiện tại
     refreshToken: { type: String },
     pushToken: { type: String },
     group: { type: mongoose.Schema.Types.ObjectId, ref: 'Group', default: null },
