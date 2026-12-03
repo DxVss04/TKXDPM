@@ -283,4 +283,6 @@ module.exports = {
   '00920': 'Trợ lý AI đang bận, vui lòng thử lại sau.',
   '00921': 'Trợ lý AI không thể trả lời câu này.',
   '00922': 'Bạn đã nhập sai mã quá nhiều lần, hãy gửi lại mã.',
+  '00923': 'Danh mục đang được thực phẩm sử dụng, không thể xóa.',
+  '00924': 'Đơn vị đang được thực phẩm sử dụng, không thể xóa.',
 };

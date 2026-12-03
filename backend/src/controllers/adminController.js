@@ -40,6 +40,7 @@ exports.deleteCategory = async (req, res) => {
   if (!name) return bad(res, '00142');
   const category = await Category.findOne({ name });
   if (!category) return notFound(res, '00143');
+  if (await Food.exists({ category: category._id })) return conflict(res, '00923');
   await category.deleteOne();
   return ok(res, '00146');
 };
@@ -76,6 +77,7 @@ exports.deleteUnit = async (req, res) => {
   if (!name) return bad(res, '00123');
   const unit = await Unit.findOne({ name });
   if (!unit) return notFound(res, '00125');
+  if (await Food.exists({ unit: unit._id })) return conflict(res, '00924');
   await unit.deleteOne();
   return ok(res, '00128');
 };
