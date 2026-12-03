@@ -1,6 +1,7 @@
 const Group = require('../models/Group');
 const User = require('../models/User');
 const { ok, created, bad, notFound, forbidden, conflict } = require('../utils/response');
+const { removeUserFromGroup } = require('../services/groupService');
 
 const memberFields = 'name email username photoUrl';
 
@@ -73,14 +74,8 @@ exports.leaveGroup = async (req, res) => {
   const me = req.user;
   if (!me.group) return bad(res, '00096');
   const group = await Group.findById(me.group);
-  if (group) {
-    const isAdmin = String(group.admin) === String(me._id);
-    if (isAdmin && group.members.length > 1) return bad(res, '00909');
-    group.members = group.members.filter((m) => String(m) !== String(me._id));
-    if (group.members.length === 0) await group.deleteOne();
-    else await group.save();
-  }
-  me.group = null;
-  await me.save();
+  if (group && String(group.admin) === String(me._id) && group.members.length > 1) return bad(res, '00909');
+  // Nhóm trống sau khi rời thì xóa luôn dữ liệu của nhóm
+  await removeUserFromGroup(me);
   return ok(res, '00908');
 };

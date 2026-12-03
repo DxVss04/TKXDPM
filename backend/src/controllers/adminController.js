@@ -4,6 +4,8 @@ const Log = require('../models/Log');
 const User = require('../models/User');
 const Food = require('../models/Food');
 const Group = require('../models/Group');
+const Notification = require('../models/Notification');
+const { removeUserFromGroup } = require('../services/groupService');
 const { ok, created, bad, notFound, forbidden, conflict } = require('../utils/response');
 const v = require('../utils/validators');
 
@@ -132,17 +134,8 @@ exports.deleteUserById = async (req, res) => {
   const user = await User.findById(userId);
   if (!user) return notFound(res, '00052');
   if (await isLastActiveAdmin(user)) return conflict(res, '00926');
-  if (user.group) {
-    const group = await Group.findById(user.group);
-    if (group) {
-      group.members = group.members.filter((m) => String(m) !== String(user._id));
-      if (!group.members.length) await group.deleteOne();
-      else {
-        if (String(group.admin) === String(user._id)) group.admin = group.members[0];
-        await group.save();
-      }
-    }
-  }
+  await removeUserFromGroup(user);
+  await Notification.deleteMany({ user: user._id });
   await user.deleteOne();
   return ok(res, '00906');
 };

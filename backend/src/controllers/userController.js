@@ -2,7 +2,8 @@ const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
-const Group = require('../models/Group');
+const Notification = require('../models/Notification');
+const { removeUserFromGroup } = require('../services/groupService');
 const { ok, created, bad, unauthorized, notFound, conflict } = require('../utils/response');
 const v = require('../utils/validators');
 const { sendVerificationCode, isMailConfigured } = require('../utils/mailer');
@@ -210,17 +211,8 @@ exports.getUser = async (req, res) => ok(res, '00089', { user: req.user.toPublic
 // DELETE /user/
 exports.deleteUser = async (req, res) => {
   const user = req.user;
-  if (user.group) {
-    const group = await Group.findById(user.group);
-    if (group) {
-      group.members = group.members.filter((m) => String(m) !== String(user._id));
-      if (String(group.admin) === String(user._id)) {
-        if (group.members.length) group.admin = group.members[0];
-        else { await group.deleteOne(); }
-      }
-      if (group.members.length) await group.save();
-    }
-  }
+  await removeUserFromGroup(user);
+  await Notification.deleteMany({ user: user._id });
   await user.deleteOne();
   return ok(res, '00092');
 };
