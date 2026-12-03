@@ -10,6 +10,9 @@ const activitySchema = new mongoose.Schema(
     quantity: { type: Number, default: 1 },
     group: { type: mongoose.Schema.Types.ObjectId, ref: 'Group', required: true },
     user: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    // Nhiệm vụ mua sắm sinh ra bản ghi 'purchase' (để bỏ tick thì xóa đúng bản ghi).
+    // Xóa Task không xóa Activity: lịch sử mua vẫn giữ cho thống kê.
+    task: { type: mongoose.Schema.Types.ObjectId, ref: 'Task' },
     date: { type: Date, default: Date.now },
   },
   { timestamps: true }

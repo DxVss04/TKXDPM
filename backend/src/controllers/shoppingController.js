@@ -111,7 +111,7 @@ exports.deleteList = async (req, res) => {
   if (!list) return notFound(res, '00272');
   if (String(list.group) !== String(group._id)) return forbidden(res, '00273');
   const assignee = await findAssignee(list.assignedTo);
-  await Task.deleteMany({ list: list._id });
+  await Task.deleteMany({ list: list._id }); // giữ Activity 'purchase' cho thống kê
   await list.deleteOne();
   // Danh sách không còn để mở nên chấm đỏ cũ của nó phải được xóa
   await Notification.updateMany({ 'data.listId': String(list._id), readAt: null }, { readAt: new Date() });
@@ -176,7 +176,7 @@ exports.deleteTask = async (req, res) => {
   const group = await loadGroup(req.user);
   const list = await ShoppingList.findById(task.list);
   if (!isAdminOf(group, req.user) || !list || String(list.group) !== String(group._id)) return forbidden(res, '00297');
-  await task.deleteOne();
+  await task.deleteOne(); // giữ Activity 'purchase' của task cho thống kê
   shoppingChanged(group, list._id);
   return ok(res, '00299');
 };
@@ -224,16 +224,26 @@ exports.markTask = async (req, res) => {
   if (!list || !group || String(list.group) !== String(group._id)) return forbidden(res, '00297');
   if (String(list.assignedTo) !== String(req.user._id) && !isAdminOf(group, req.user)) return forbidden(res, '00911');
 
-  if (done && !task.done) {
+  // Gửi lại đúng trạng thái đang có thì không ghi gì
+  if (task.done === done) return ok(res, '00907', { task });
+
+  // Chỉ đổi khi trạng thái trong DB vẫn là trạng thái cũ, để 2 request song song
+  // không cùng ghi lịch sử mua
+  const changed = await Task.findOneAndUpdate(
+    { _id: task._id, done: !done },
+    { done, doneAt: done ? new Date() : null, doneBy: done ? req.user._id : null },
+    { new: true }
+  ).populate('food');
+  if (!changed) return ok(res, '00907', { task: await Task.findById(task._id).populate('food') });
+
+  if (done) {
     await Activity.create({
       type: 'purchase', food: task.food && task.food._id, foodName: task.food && task.food.name,
-      quantity: parseFloat(task.quantity) || 1, group: group._id, user: req.user._id,
+      quantity: parseFloat(task.quantity) || 1, group: group._id, user: req.user._id, task: task._id,
     });
+  } else {
+    await Activity.deleteMany({ type: 'purchase', task: task._id });
   }
-  task.done = done;
-  task.doneAt = done ? new Date() : null;
-  task.doneBy = done ? req.user._id : null;
-  await task.save();
   shoppingChanged(group, list._id);
-  return ok(res, '00907', { task });
+  return ok(res, '00907', { task: changed });
 };

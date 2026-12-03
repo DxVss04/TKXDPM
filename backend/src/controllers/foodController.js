@@ -89,7 +89,7 @@ exports.deleteFood = async (req, res) => {
 
   await Promise.all([
     FridgeItem.deleteMany({ food: food._id }),
-    Task.deleteMany({ food: food._id }),
+    Task.deleteMany({ food: food._id }), // giữ Activity 'purchase' cho thống kê
     MealPlan.deleteMany({ food: food._id }),
     Recipe.deleteMany({ food: food._id }),
   ]);
