@@ -14,7 +14,10 @@ const signRefresh = (user) => jwt.sign({ id: user._id }, process.env.JWT_REFRESH
 // Token xác nhận dùng cho bước verify email
 const signConfirm = (user) => jwt.sign({ id: user._id, purpose: 'verify' }, process.env.JWT_SECRET, { expiresIn: '15m' });
 
-const genCode = () => String(Math.floor(100000 + Math.random() * 900000));
+// Hash của một mật khẩu không ai dùng, để so khi email không tồn tại
+const DUMMY_HASH = bcrypt.hashSync('dummy-password-not-used', 10);
+
+const genCode =() => String(Math.floor(100000 + Math.random() * 900000));
 
 async function issueCode(user) {
   const code = genCode();
@@ -56,14 +59,15 @@ exports.login = async (req, res) => {
   if (!v.isEmail(email)) return bad(res, '00039');
   if (!v.isPassword(password)) return bad(res, '00040');
 
+  // Không có email hay sai mật khẩu đều trả cùng mã 00045 để không lộ email nào đã đăng ký.
+  // Khi không có user vẫn so với một hash giả để thời gian phản hồi như nhau.
   const user = await User.findOne({ email: email.toLowerCase().trim() });
-  if (!user) return notFound(res, '00042');
+  const match = await bcrypt.compare(password, user ? user.password : DUMMY_HASH);
+  if (!user || !match) return unauthorized(res, '00045');
   if (!user.isActivated) return bad(res, '00043');
   if (!user.isVerified) {
     return bad(res, '00044', { confirmToken: signConfirm(user) });
   }
-  const match = await bcrypt.compare(password, user.password);
-  if (!match) return unauthorized(res, '00045');
 
   const accessToken = signAccess(user);
   const refreshToken = signRefresh(user);
