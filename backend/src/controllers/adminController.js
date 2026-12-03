@@ -4,7 +4,8 @@ const Log = require('../models/Log');
 const User = require('../models/User');
 const Food = require('../models/Food');
 const Group = require('../models/Group');
-const { ok, created, bad, notFound, conflict } = require('../utils/response');
+const { ok, created, bad, notFound, forbidden, conflict } = require('../utils/response');
+const v = require('../utils/validators');
 
 const clean = (s) => (typeof s === 'string' ? s.trim() : '');
 
@@ -92,28 +93,45 @@ exports.getLogs = async (req, res) => {
 // ===== QUẢN LÝ TÀI KHOẢN (mở rộng) =====
 exports.getUsers = async (req, res) => {
   const q = clean(req.query.q);
-  const filter = q ? { $or: [{ email: new RegExp(q, 'i') }, { name: new RegExp(q, 'i') }, { username: new RegExp(q, 'i') }] } : {};
+  const re = q ? new RegExp(v.escapeRegex(q), 'i') : null;
+  const filter = re ? { $or: [{ email: re }, { name: re }, { username: re }] } : {};
   const users = await User.find(filter).sort({ createdAt: -1 }).limit(200);
   return ok(res, '00904', { users: users.map((u) => u.toPublic()), total: await User.countDocuments() });
 };
 
+// Admin đang hoạt động (đăng nhập được và có quyền quản trị)
+const isActiveAdmin = (u) => u.role === 'admin' && u.isActivated;
+// Có phải admin đang hoạt động cuối cùng của hệ thống không
+const isLastActiveAdmin = async (u) =>
+  isActiveAdmin(u) && (await User.countDocuments({ role: 'admin', isActivated: true })) <= 1;
+
 exports.updateUser = async (req, res) => {
   const { userId, isActivated, role } = req.body;
+  if (!v.isObjectId(String(userId))) return bad(res, '00023');
+  if (role !== undefined && !['user', 'admin'].includes(role)) return bad(res, '00025');
   const user = await User.findById(userId);
   if (!user) return notFound(res, '00052');
-  if (isActivated !== undefined) user.isActivated = isActivated === true || isActivated === 'true';
-  if (role !== undefined) {
-    if (!['user', 'admin'].includes(role)) return bad(res, '00025');
-    user.role = role;
-  }
+
+  const nextActivated = isActivated !== undefined ? isActivated === true || isActivated === 'true' : user.isActivated;
+  const nextRole = role !== undefined ? role : user.role;
+  // Thay đổi làm tài khoản mất quyền quản trị (bị khóa hoặc bị hạ quyền)
+  const losesAdmin = isActiveAdmin(user) && !(nextRole === 'admin' && nextActivated);
+  if (losesAdmin && String(user._id) === String(req.user._id)) return forbidden(res, '00925');
+  if (losesAdmin && (await isLastActiveAdmin(user))) return conflict(res, '00926');
+
+  user.isActivated = nextActivated;
+  user.role = nextRole;
   await user.save();
   return ok(res, '00905', { user: user.toPublic() });
 };
 
 exports.deleteUserById = async (req, res) => {
   const { userId } = req.body;
+  if (!v.isObjectId(String(userId))) return bad(res, '00023');
+  if (String(userId) === String(req.user._id)) return forbidden(res, '00925');
   const user = await User.findById(userId);
   if (!user) return notFound(res, '00052');
+  if (await isLastActiveAdmin(user)) return conflict(res, '00926');
   if (user.group) {
     const group = await Group.findById(user.group);
     if (group) {

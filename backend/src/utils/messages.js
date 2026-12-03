@@ -285,4 +285,6 @@ module.exports = {
   '00922': 'Bạn đã nhập sai mã quá nhiều lần, hãy gửi lại mã.',
   '00923': 'Danh mục đang được thực phẩm sử dụng, không thể xóa.',
   '00924': 'Đơn vị đang được thực phẩm sử dụng, không thể xóa.',
+  '00925': 'Bạn không thể tự khóa, tự hạ quyền hoặc tự xóa tài khoản của chính mình.',
+  '00926': 'Không thể hạ quyền, khóa hoặc xóa quản trị viên cuối cùng của hệ thống.',
 };
