@@ -4,6 +4,7 @@ const Group = require('../models/Group');
 const User = require('../models/User');
 const { ok, created, bad, notFound, forbidden } = require('../utils/response');
 const v = require('../utils/validators');
+const { startOfDayVN, endOfDayVN } = require('../utils/date');
 const { notifyUsers } = require('../utils/notify');
 const { emitToUsers } = require('../realtime');
 
@@ -100,12 +101,12 @@ exports.getPlans = async (req, res) => {
   let start;
   let end;
   if (req.query.from && req.query.to && v.isValidDate(req.query.from) && v.isValidDate(req.query.to)) {
-    start = v.toDate(req.query.from); start.setHours(0, 0, 0, 0);
-    end = v.toDate(req.query.to); end.setHours(23, 59, 59, 999);
+    start = startOfDayVN(req.query.from);
+    end = endOfDayVN(req.query.to);
   } else {
-    const d = req.query.date && v.isValidDate(req.query.date) ? v.toDate(req.query.date) : new Date();
-    start = new Date(d); start.setHours(0, 0, 0, 0);
-    end = new Date(d); end.setHours(23, 59, 59, 999);
+    const d = req.query.date && v.isValidDate(req.query.date) ? req.query.date : new Date();
+    start = startOfDayVN(d);
+    end = endOfDayVN(d);
   }
   const plans = await populatePlan(
     MealPlan.find({ group: req.user.group, timestamp: { $gte: start, $lte: end } }).sort({ timestamp: 1 })

@@ -5,14 +5,14 @@ const ShoppingList = require('../models/ShoppingList');
 const Task = require('../models/Task');
 const { ok, bad } = require('../utils/response');
 const v = require('../utils/validators');
+const { startOfDayVN, endOfDayVN, DAY_MS } = require('../utils/date');
 
 // GET /stats/?from=YYYY-MM-DD&to=YYYY-MM-DD   (mở rộng - Thống kê báo cáo)
 exports.getStats = async (req, res) => {
   if (!req.user.group) return bad(res, '00096');
-  const to = req.query.to && v.isValidDate(req.query.to) ? v.toDate(req.query.to) : new Date();
-  to.setHours(23, 59, 59, 999);
-  const from = req.query.from && v.isValidDate(req.query.from) ? v.toDate(req.query.from) : new Date(to.getTime() - 29 * 86400000);
-  from.setHours(0, 0, 0, 0);
+  const to = endOfDayVN(req.query.to && v.isValidDate(req.query.to) ? req.query.to : new Date());
+  // Mặc định 30 ngày gần nhất (tính cả ngày "to")
+  const from = startOfDayVN(req.query.from && v.isValidDate(req.query.from) ? req.query.from : new Date(to.getTime() - 29 * DAY_MS));
   const group = new mongoose.Types.ObjectId(String(req.user.group));
   const match = { group, date: { $gte: from, $lte: to } };
 
