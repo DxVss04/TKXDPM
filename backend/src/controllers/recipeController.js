@@ -3,6 +3,7 @@ const Food = require('../models/Food');
 const FridgeItem = require('../models/FridgeItem');
 const { ok, created, bad, notFound, forbidden } = require('../utils/response');
 const v = require('../utils/validators');
+const { isOwnerOrLeader } = require('../utils/groupHelper');
 
 const clean = (s) => (typeof s === 'string' ? s.trim() : '');
 const populateRecipe = (q) => q.populate('food', 'name imageUrl').populate('createdBy', 'name username');
@@ -40,6 +41,9 @@ exports.updateRecipe = async (req, res) => {
   const recipe = await Recipe.findById(recipeId);
   if (!recipe) return notFound(res, '00365');
   if (String(recipe.group) !== String(req.user.group)) return forbidden(res, '00017');
+  // Chỉ đổi favorite thì thành viên nào cũng được; đổi nội dung thì phải là người tạo hoặc trưởng nhóm
+  const editsContent = [newFoodName, newDescription, newHtmlContent, newName].some(v.isDefined);
+  if (editsContent && !(await isOwnerOrLeader(req.user, recipe))) return forbidden(res, '00017');
   if (v.isDefined(newFoodName)) {
     const food = await Food.findOne({ name: clean(newFoodName), group: req.user.group });
     if (!food) return notFound(res, '00367');
@@ -61,6 +65,7 @@ exports.deleteRecipe = async (req, res) => {
   const recipe = await Recipe.findById(recipeId);
   if (!recipe) return notFound(res, '00373');
   if (String(recipe.group) !== String(req.user.group)) return forbidden(res, '00017');
+  if (!(await isOwnerOrLeader(req.user, recipe))) return forbidden(res, '00017');
   await recipe.deleteOne();
   return ok(res, '00376');
 };

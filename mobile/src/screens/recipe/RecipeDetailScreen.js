@@ -3,12 +3,19 @@ import { Alert, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { confirm, s } from '../../components/ui';
 import RecipeHtml from '../../components/RecipeHtml';
+import { useAuth } from '../../context/AuthContext';
+import { useGroup } from '../../utils/hooks';
 import api from '../../api';
 import { errMsg } from '../../api/client';
 import { colors } from '../../theme';
 
 export default function RecipeDetailScreen({ navigation, route }) {
   const [recipe, setRecipe] = useState(route.params.recipe);
+  const { user } = useAuth();
+  const { group } = useGroup();
+  // Người tạo công thức hoặc trưởng nhóm mới được sửa / xóa; ai cũng đánh dấu yêu thích được
+  const creatorId = recipe.createdBy?._id || recipe.createdBy;
+  const canManage = String(creatorId) === String(user?._id) || !!group?.isAdmin;
 
   const toggleFav = async () => {
     try {
@@ -27,8 +34,12 @@ export default function RecipeDetailScreen({ navigation, route }) {
       headerRight: () => (
         <View style={s.row}>
           <Ionicons name={recipe.favorite ? 'heart' : 'heart-outline'} size={22} color={colors.danger} style={{ marginRight: 16 }} onPress={toggleFav} />
-          <Ionicons name="create-outline" size={22} color={colors.primary} style={{ marginRight: 16 }} onPress={() => navigation.navigate('RecipeForm', { recipe })} />
-          <Ionicons name="trash-outline" size={22} color={colors.danger} style={{ marginRight: 8 }} onPress={remove} />
+          {canManage ? (
+            <>
+              <Ionicons name="create-outline" size={22} color={colors.primary} style={{ marginRight: 16 }} onPress={() => navigation.navigate('RecipeForm', { recipe })} />
+              <Ionicons name="trash-outline" size={22} color={colors.danger} style={{ marginRight: 8 }} onPress={remove} />
+            </>
+          ) : null}
         </View>
       ),
     });
